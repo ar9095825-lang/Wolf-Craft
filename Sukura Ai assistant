@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sukura - AI Assistant & Photo Studio</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom scrollbar for dark mode */
+        .chat-messages::-webkit-scrollbar {
+            width: 8px;
+        }
+        .chat-messages::-webkit-scrollbar-thumb {
+            background-color: #374151; /* Gray-700 */
+            border-radius: 4px;
+        }
+        .chat-messages::-webkit-scrollbar-track {
+            background-color: #111827; /* Gray-900 */
+        }
+
+        /* Set Inter font */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Custom range slider for rose color */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #f43f5e; /* Rose-500 */
+            cursor: pointer;
+            box-shadow: 0 0 5px rgba(244, 63, 94, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-black text-gray-100 h-screen overflow-hidden flex flex-col">
+
+    <!-- Header -->
+    <header id="header" class="bg-gray-900 border-b border-gray-800 px-6 py-4 flex items-center justify-between z-10 shadow-lg shadow-rose-900/10">
+        <div class="flex items-center gap-4">
+            <div class="relative">
+                <div class="w-12 h-12 rounded-full overflow-hidden border-2 border-rose-500 shadow-[0_0_15px_rgba(244,63,94,0.5)]">
+                    <!-- Anime Avatar (from Dicebear) -->
+                    <img id="sukura-avatar" src="https://api.dicebear.com/9.x/avataaars/svg?seed=Sukura&top=longHair&hairColor=ff69b4&skinColor=f8d2b9&clothing=collarAndSweater&clothingColor=3c4f5c&eyes=happy&mouth=smile" 
+                         alt="Sukura Avatar" class="w-full h-full object-cover bg-rose-100">
+                </div>
+                <div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-gray-900 rounded-full"></div>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold bg-gradient-to-r from-rose-400 to-pink-500 bg-clip-text text-transparent">
+                    Sukura
+                </h1>
+                <p class="text-xs text-gray-400 font-medium">Online • AI Companion</p>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="flex bg-gray-800 p-1 rounded-full border border-gray-700">
+            <button id="tab-chat" class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all duration-300 bg-rose-600 text-white shadow-lg shadow-rose-900/50">
+                <i data-lucide="message-circle" class="w-4 h-4"></i> Chat
+            </button>
+            <button id="tab-studio" class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all duration-300 text-gray-400 hover:text-white">
+                <i data-lucide="image" class="w-4 h-4"></i> Studio
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-hidden relative">
+        
+        <!-- === Chat Interface (Active by default) === -->
+        <div id="chat-interface" class="h-full flex flex-col max-w-4xl mx-auto w-full bg-black md:border-x md:border-gray-800">
+            
+            <!-- Messages Area -->
+            <div id="messages-container" class="chat-messages flex-1 overflow-y-auto p-4 space-y-6">
+                <!-- Messages will be injected here -->
+            </div>
+
+            <!-- Input Area -->
+            <div class="p-4 bg-gray-900 border-t border-gray-800">
+                <div class="relative flex items-center gap-2">
+                    
+                    <!-- Voice Button -->
+                    <button id="voice-button" 
+                            class="p-3 rounded-full transition-all duration-300 bg-gray-800 text-rose-400 hover:bg-gray-700" 
+                            title="Speak to Sukura">
+                        <i data-lucide="mic" class="w-5 h-5"></i>
+                    </button>
+
+                    <input type="text" id="chat-input" placeholder="Ask Sukura anything..."
+                        class="w-full bg-black border border-gray-700 rounded-full py-3 px-5 text-gray-200 placeholder-gray-600 focus:ring-1 focus:ring-rose-500 focus:border-rose-500 focus:outline-none transition-all"
+                        autofocus>
+                    
+                    <button id="send-button" disabled
+                            class="p-3 bg-gradient-to-r from-rose-500 to-pink-600 text-white rounded-full hover:from-rose-600 hover:to-pink-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-rose-900/30">
+                        <i data-lucide="send" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <p id="listening-indicator" class="text-xs text-rose-400 mt-2 ml-14 hidden animate-pulse">
+                    Sukura is listening to you...
+                </p>
+            </div>
+        </div>
+
+        <!-- === Photo Studio Interface === -->
+        <div id="studio-interface" class="h-full hidden flex-col md:flex-row bg-black overflow-hidden">
+            
+            <!-- Canvas Area -->
+            <div class="flex-1 overflow-auto flex items-center justify-center p-6 relative bg-gray-900">
+                <div id="studio-placeholder" class="text-center p-12 border-2 border-dashed border-gray-700 rounded-3xl bg-gray-900/50">
+                    <div class="bg-gray-800 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner shadow-black">
+                        <i data-lucide="sparkles" class="text-rose-500 w-12 h-12"></i>
+                    </div>
+                    <h3 class="text-2xl text-white font-bold mb-3">Studio Mode</h3>
+                    <p class="text-gray-400 mb-8 max-w-xs mx-auto">Upload an image to start applying filters and adjustments.</p>
+                    <label class="cursor-pointer bg-rose-600 hover:bg-rose-700 text-white px-8 py-4 rounded-full font-bold transition-all shadow-lg shadow-rose-900/40 inline-flex items-center gap-3">
+                        <i data-lucide="image" class="w-5 h-5"></i> Select Image
+                        <input type="file" id="image-upload" accept="image/*" class="hidden">
+                    </label>
+                </div>
+
+                <div id="canvas-container" class="relative hidden">
+                   <canvas id="photo-canvas" class="max-w-full max-h-[70vh] object-contain rounded-lg border border-gray-800"></canvas>
+                   <button id="clear-image-button" class="absolute -top-4 -right-4 bg-red-500 text-white p-2 rounded-full shadow-lg hover:bg-red-600 transition-colors z-10">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                   </button>
+                </div>
+            </div>
+
+            <!-- Tools Panel -->
+            <div id="tools-panel" class="h-[45%] md:h-full w-full md:w-80 bg-gray-950 border-t md:border-t-0 md:border-l border-gray-800 flex-col hidden">
+                <div class="p-5 border-b border-gray-800 flex justify-between items-center bg-gray-900">
+                    <h3 class="text-white font-semibold flex items-center gap-2">
+                        <i data-lucide="sliders" class="w-5 h-5 text-rose-500"></i> Adjustments
+                    </h3>
+                    <button id="reset-filters-button" class="text-xs text-rose-400 hover:text-white flex items-center gap-1 transition-colors">
+                        <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reset
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-6 space-y-8 scrollbar-thin scrollbar-thumb-gray-700">
+                    
+                    <!-- Adjustment Sliders -->
+                    <div id="brightness-group" class="space-y-3">
+                      <div class="flex justify-between text-xs text-gray-400 font-medium">
+                        <span class="flex items-center gap-2"><i data-lucide="sun" class="w-4 h-4 text-rose-500"></i> Brightness</span>
+                        <span id="brightness-value">100%</span>
+                      </div>
+                      <input type="range" id="brightness-slider" min="0" max="200" value="100" class="w-full accent-rose-500 h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <div id="contrast-group" class="space-y-3">
+                      <div class="flex justify-between text-xs text-gray-400 font-medium">
+                        <span class="flex items-center gap-2"><i data-lucide="contrast" class="w-4 h-4 text-rose-500"></i> Contrast</span>
+                        <span id="contrast-value">100%</span>
+                      </div>
+                      <input type="range" id="contrast-slider" min="0" max="200" value="100" class="w-full accent-rose-500 h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <div id="saturation-group" class="space-y-3">
+                      <div class="flex justify-between text-xs text-gray-400 font-medium">
+                        <span class="flex items-center gap-2"><i data-lucide="droplet" class="w-4 h-4 text-rose-500"></i> Saturation</span>
+                        <span id="saturation-value">100%</span>
+                      </div>
+                      <input type="range" id="saturation-slider" min="0" max="200" value="100" class="w-full accent-rose-500 h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <div id="blur-group" class="space-y-3">
+                      <div class="flex justify-between text-xs text-gray-400 font-medium">
+                        <span class="flex items-center gap-2"><i data-lucide="aperture" class="w-4 h-4 text-rose-500"></i> Blur</span>
+                        <span id="blur-value">0px</span>
+                      </div>
+                      <input type="range" id="blur-slider" min="0" max="20" value="0" class="w-full accent-rose-500 h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer">
+                    </div>
+                    
+                    <div class="pt-4 border-t border-gray-800">
+                        <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-5">Color Filters</p>
+                        
+                        <div id="grayscale-group" class="space-y-3 mb-6">
+                            <div class="flex justify-between text-xs text-gray-400 font-medium">
+                                <span>Grayscale</span>
+                                <span id="grayscale-value">0%</span>
+                            </div>
+                            <input type="range" id="grayscale-slider" min="0" max="100" value="0" class="w-full accent-blue-500 h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer">
+                        </div>
+
+                        <div id="sepia-group" class="space-y-3 mb-6">
+                            <div class="flex justify-between text-xs text-gray-400 font-medium">
+                                <span>Sepia</span>
+                                <span id="sepia-value">0%</span>
+                            </div>
+                            <input type="range" id="sepia-slider" min="0" max="100" value="0" class="w-full accent-amber-500 h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer">
+                        </div>
+
+                        <div id="hue-group" class="space-y-3 mb-6">
+                            <div class="flex justify-between text-xs text-gray-400 font-medium">
+                                <span>Hue Rotate</span>
+                                <span id="hue-value">0°</span>
+                            </div>
+                            <input type="range" id="hue-slider" min="0" max="360" value="0" class="w-full accent-purple-500 h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="p-5 border-t border-gray-800 bg-gray-900">
+                    <button id="download-button" class="w-full flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white py-3 rounded-xl font-bold transition-all shadow-lg shadow-rose-900/20">
+                        <i data-lucide="download" class="w-5 h-5"></i> Save Masterpiece
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // --- Configuration ---
+        const API_KEY = ""; // Provided by the runtime environment
+        const GEMINI_MODEL = 'gemini-2.5-flash-preview-09-2025';
+        const AVATAR_URL = document.getElementById('sukura-avatar').src;
+
+        // --- State and UI Elements ---
+        let messages = [
+            { 
+              role: 'system', 
+              text: "Konnichiwa! I am Sukura, a charming and intelligent anime-style female AI assistant. I have a playful yet helpful personality. I love neon colors, night photography, and helping the user. Keep answers concise. I can help you with questions or the photo studio feature.", 
+              timestamp: new Date() 
+            }
+        ];
+        let isTyping = false;
+        let selectedImage = null;
+        let currentFilters = {
+            brightness: 100, contrast: 100, saturation: 100, blur: 0,
+            grayscale: 0, sepia: 0, hue: 0
+        };
+
+        const ui = {
+            chatInterface: document.getElementById('chat-interface'),
+            studioInterface: document.getElementById('studio-interface'),
+            tabChat: document.getElementById('tab-chat'),
+            tabStudio: document.getElementById('tab-studio'),
+            messagesContainer: document.getElementById('messages-container'),
+            chatInput: document.getElementById('chat-input'),
+            sendButton: document.getElementById('send-button'),
+            voiceButton: document.getElementById('voice-button'),
+            listeningIndicator: document.getElementById('listening-indicator'),
+            // Studio elements
+            imageUpload: document.getElementById('image-upload'),
+            photoCanvas: document.getElementById('photo-canvas'),
+            studioPlaceholder: document.getElementById('studio-placeholder'),
+            canvasContainer: document.getElementById('canvas-container'),
+            toolsPanel: document.getElementById('tools-panel'),
+            clearImageButton: document.getElementById('clear-image-button'),
+            resetFiltersButton: document.getElementById('reset-filters-button'),
+            downloadButton: document.getElementById('download-button'),
+        };
+
+        const filterSliders = {
+            brightness: { slider: document.getElementById('brightness-slider'), value: document.getElementById('brightness-value'), unit: '%' },
+            contrast: { slider: document.getElementById('contrast-slider'), value: document.getElementById('contrast-value'), unit: '%' },
+            saturation: { slider: document.getElementById('saturation-slider'), value: document.getElementById('saturation-value'), unit: '%' },
+            blur: { slider: document.getElementById('blur-slider'), value: document.getElementById('blur-value'), unit: 'px' },
+            grayscale: { slider: document.getElementById('grayscale-slider'), value: document.getElementById('grayscale-value'), unit: '%' },
+            sepia: { slider: document.getElementById('sepia-slider'), value: document.getElementById('sepia-value'), unit: '%' },
+            hue: { slider: document.getElementById('hue-slider'), value: document.getElementById('hue-value'), unit: '°' },
+        };
+
+        // --- Utility Functions ---
+
+        /** Formats time for display. */
+        function formatTime(date) {
+            return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        /** Scrolls the chat view to the bottom. */
+        function scrollToBottom() {
+            ui.messagesContainer.scrollTop = ui.messagesContainer.scrollHeight;
+        }
+
+        /** Updates the typing indicator state. */
+        function setTyping(state) {
+            isTyping = state;
+            ui.sendButton.disabled = !ui.chatInput.value.trim() || isTyping;
+            // Simple indicator removal by waiting for the message to appear
+        }
+
+        // --- Chat UI Rendering ---
+
+        /** Renders all messages. */
+        function renderMessages() {
+            ui.messagesContainer.innerHTML = ''; // Clear existing messages
+            messages.forEach(msg => {
+                const isUser = msg.role === 'user';
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`;
+                
+                // Avatar/Profile Picture
+                const avatarDiv = document.createElement('div');
+                avatarDiv.className = 'flex-shrink-0 mt-1';
+                if (!isUser) {
+                    avatarDiv.innerHTML = `<img src="${AVATAR_URL}" alt="Sukura" class="w-8 h-8 rounded-full bg-rose-100 border border-rose-500">`;
+                } else {
+                    avatarDiv.innerHTML = `<div class="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center border border-gray-600"><span class="text-xs font-bold text-gray-300">YOU</span></div>`;
+                }
+                messageDiv.appendChild(avatarDiv);
+
+                // Message Bubble
+                const bubbleDiv = document.createElement('div');
+                bubbleDiv.className = `max-w-[80%] p-4 rounded-2xl text-sm md:text-base shadow-md 
+                                       ${isUser 
+                                          ? 'bg-rose-600 text-white rounded-tr-none' 
+                                          : 'bg-gray-900 border border-gray-800 text-gray-200 rounded-tl-none'}`;
+                
+                const textP = document.createElement('p');
+                textP.className = 'leading-relaxed whitespace-pre-wrap';
+                textP.textContent = msg.text;
+
+                const timeDiv = document.createElement('div');
+                timeDiv.className = `text-[10px] mt-2 opacity-60 ${isUser ? 'text-rose-200' : 'text-gray-500'}`;
+                timeDiv.textContent = formatTime(msg.timestamp);
+
+                bubbleDiv.appendChild(textP);
+                bubbleDiv.appendChild(timeDiv);
+                messageDiv.appendChild(bubbleDiv);
+
+                ui.messagesContainer.appendChild(messageDiv);
+            });
+            scrollToBottom();
+        }
+
+        /** Adds a new message to the state and re-renders. */
+        function addMessage(role, text) {
+            messages.push({
+                id: Date.now(),
+                role: role,
+                text: text,
+                timestamp: new Date()
+            });
+            renderMessages();
+        }
+
+        // --- Core Chat Logic (Gemini API) ---
+
+        /** Handles sending a message to the Gemini API. */
+        async function handleSendMessage() {
+            const text = ui.chatInput.value.trim();
+            if (!text || isTyping) return;
+
+            addMessage('user', text);
+            ui.chatInput.value = '';
+            ui.sendButton.disabled = true;
+            setTyping(true);
+
+            try {
+                // Prepare conversation history
+                const history = messages.slice(-6, -1).map(m => ({
+                    role: m.role === 'user' ? 'user' : 'model',
+                    parts: [{ text: m.text }]
+                }));
+                history.push({ role: 'user', parts: [{ text: text }] });
+
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${API_KEY}`;
+                
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: history,
+                        systemInstruction: {
+                            parts: [{ text: messages[0].text }] // Use initial system message for persona
+                        }
+                    })
+                });
+
+                const data = await response.json();
+                let replyText = "I'm having a little trouble connecting right now.";
+
+                if (data.candidates && data.candidates[0].content && data.candidates[0].content.parts) {
+                    replyText = data.candidates[0].content.parts[0].text;
+                } else if (data.error) {
+                    console.error("API Error:", data.error.message);
+                }
+
+                addMessage('system', replyText);
+
+            } catch (error) {
+                console.error("Fetch Error:", error);
+                addMessage('system', "I apologize, a network error occurred. Please check your connection and try again.");
+            } finally {
+                setTyping(false);
+                ui.chatInput.focus();
+            }
+        }
+
+        // --- Voice Input Logic (Web Speech API) ---
+
+        /** Handles starting and stopping voice recognition. */
+        function handleVoiceInput() {
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                console.error("Voice input is not supported in this browser.");
+                return;
+            }
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const recognition = new SpeechRecognition();
+
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+
+            recognition.onstart = () => {
+                ui.voiceButton.innerHTML = `<i data-lucide="mic-off" class="w-5 h-5"></i>`;
+                ui.voiceButton.classList.remove('bg-gray-800', 'text-rose-400');
+                ui.voiceButton.classList.add('bg-red-500', 'text-white', 'animate-pulse', 'shadow-[0_0_15px_rgba(239,68,68,0.5)]');
+                ui.listeningIndicator.classList.remove('hidden');
+                ui.chatInput.placeholder = "Listening...";
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                ui.chatInput.value = transcript;
+                ui.chatInput.dispatchEvent(new Event('input')); // Trigger input event to enable send button
+                recognition.stop();
+            };
+
+            recognition.onerror = (event) => {
+                console.error("Speech recognition error", event.error);
+                recognition.stop();
+            };
+
+            recognition.onend = () => {
+                ui.voiceButton.innerHTML = `<i data-lucide="mic" class="w-5 h-5"></i>`;
+                ui.voiceButton.classList.remove('bg-red-500', 'text-white', 'animate-pulse', 'shadow-[0_0_15px_rgba(239,68,68,0.5)]');
+                ui.voiceButton.classList.add('bg-gray-800', 'text-rose-400');
+                ui.listeningIndicator.classList.add('hidden');
+                ui.chatInput.placeholder = "Ask Sukura anything...";
+                lucide.createIcons(); // Re-create icons after changing innerHTML
+            };
+
+            recognition.start();
+        }
+
+        // --- Photo Studio Logic ---
+
+        /** Renders the current image to the canvas with applied filters. */
+        function drawCanvas() {
+            if (!selectedImage) return;
+
+            const canvas = ui.photoCanvas;
+            const ctx = canvas.getContext('2d');
+
+            // Determine scaling factor to fit within max size
+            const maxWidth = 1200;
+            const scale = selectedImage.width > maxWidth ? maxWidth / selectedImage.width : 1;
+            
+            canvas.width = selectedImage.width * scale;
+            canvas.height = selectedImage.height * scale;
+
+            // Construct filter string
+            const f = currentFilters;
+            ctx.filter = `
+                brightness(${f.brightness}%) 
+                contrast(${f.contrast}%) 
+                saturate(${f.saturation}%) 
+                blur(${f.blur}px) 
+                grayscale(${f.grayscale}%) 
+                sepia(${f.sepia}%) 
+                hue-rotate(${f.hue}deg)
+            `;
+
+            // Draw image
+            ctx.drawImage(selectedImage, 0, 0, canvas.width, canvas.height);
+        }
+
+        /** Updates a single filter value and re-draws the canvas. */
+        function updateFilter(key, value) {
+            currentFilters[key] = value;
+            filterSliders[key].value.textContent = value + filterSliders[key].unit;
+            drawCanvas();
+        }
+
+        /** Resets all filters to their default values. */
+        function resetFilters() {
+            currentFilters = {
+                brightness: 100, contrast: 100, saturation: 100, blur: 0,
+                grayscale: 0, sepia: 0, hue: 0
+            };
+            // Reset sliders and values
+            Object.entries(filterSliders).forEach(([key, elements]) => {
+                const defaultValue = key === 'brightness' || key === 'contrast' || key === 'saturation' ? 100 : 0;
+                elements.slider.value = defaultValue;
+                elements.value.textContent = defaultValue + elements.unit;
+            });
+            drawCanvas();
+        }
+
+        /** Handles the image file upload. */
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    selectedImage = img;
+                    resetFilters(); // Initialize filters and draw
+                    ui.studioPlaceholder.classList.add('hidden');
+                    ui.canvasContainer.classList.remove('hidden');
+                    ui.toolsPanel.classList.remove('hidden');
+                    ui.toolsPanel.classList.add('flex');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        /** Clears the current image from the studio. */
+        function clearImage() {
+            selectedImage = null;
+            ui.studioPlaceholder.classList.remove('hidden');
+            ui.canvasContainer.classList.add('hidden');
+            ui.toolsPanel.classList.add('hidden');
+            ui.toolsPanel.classList.remove('flex');
+            ui.imageUpload.value = null; // Clear file input
+        }
+
+        /** Downloads the canvas image as a PNG file. */
+        function handleDownload() {
+            if (!selectedImage) return;
+
+            const link = document.createElement('a');
+            link.download = 'sukura-edited-photo.png';
+            link.href = ui.photoCanvas.toDataURL('image/png');
+            link.click();
+        }
+
+        // --- Event Listeners & Initialization ---
+
+        /** Sets up all event listeners. */
+        function setupListeners() {
+            // --- Tab Switching ---
+            ui.tabChat.addEventListener('click', () => switchTab('chat'));
+            ui.tabStudio.addEventListener('click', () => switchTab('studio'));
+
+            // --- Chat Listeners ---
+            ui.chatInput.addEventListener('input', () => {
+                ui.sendButton.disabled = !ui.chatInput.value.trim() || isTyping;
+            });
+            ui.chatInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                }
+            });
+            ui.sendButton.addEventListener('click', handleSendMessage);
+            ui.voiceButton.addEventListener('click', handleVoiceInput);
+
+            // --- Studio Listeners ---
+            ui.imageUpload.addEventListener('change', handleImageUpload);
+            ui.clearImageButton.addEventListener('click', clearImage);
+            ui.resetFiltersButton.addEventListener('click', resetFilters);
+            ui.downloadButton.addEventListener('click', handleDownload);
+
+            // Set up listeners for all filter sliders
+            Object.entries(filterSliders).forEach(([key, elements]) => {
+                elements.slider.addEventListener('input', (e) => {
+                    updateFilter(key, Number(e.target.value));
+                });
+            });
+        }
+
+        /** Handles switching between the Chat and Studio tabs. */
+        function switchTab(tab) {
+            const isChat = tab === 'chat';
+
+            // UI visibility
+            ui.chatInterface.classList.toggle('hidden', !isChat);
+            ui.studioInterface.classList.toggle('hidden', isChat);
+            ui.studioInterface.classList.toggle('flex', !isChat); // Ensure flex is applied for layout
+
+            // Button styling
+            ui.tabChat.classList.toggle('bg-rose-600', isChat);
+            ui.tabChat.classList.toggle('text-white', isChat);
+            ui.tabChat.classList.toggle('shadow-lg', isChat);
+            ui.tabChat.classList.toggle('shadow-rose-900/50', isChat);
+            ui.tabChat.classList.toggle('text-gray-400', !isChat);
+            ui.tabChat.classList.toggle('hover:text-white', !isChat);
+            
+            ui.tabStudio.classList.toggle('bg-rose-600', !isChat);
+            ui.tabStudio.classList.toggle('text-white', !isChat);
+            ui.tabStudio.classList.toggle('shadow-lg', !isChat);
+            ui.tabStudio.classList.toggle('shadow-rose-900/50', !isChat);
+            ui.tabStudio.classList.toggle('text-gray-400', isChat);
+            ui.tabStudio.classList.toggle('hover:text-white', isChat);
+
+            if (isChat) {
+                setTimeout(scrollToBottom, 50);
+            }
+        }
+
+        /** Initial setup on page load. */
+        function initializeApp() {
+            renderMessages();
+            setupListeners();
+        }
+
+        window.onload = initializeApp;
+    </script>
+</body>
+</html>
